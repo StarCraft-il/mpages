@@ -5544,6 +5544,13 @@
             showAliyot(Array.from(document.querySelectorAll(".aliya")));
         }
 
+        function areAllAliyotVisible() {
+            const aliyot = Array.from(document.querySelectorAll(".aliya"));
+            return aliyot.length > 0 && aliyot.every(function (aliya) {
+                return !aliya.hidden;
+            });
+        }
+
         function showEndingContent() {
             getEndingContentElements().forEach(function (element) {
                 element.hidden = false;
@@ -5633,13 +5640,11 @@
                 case 5:
                     showAliyot([aliyot[5], aliyot[6]]);
                     showEndingContent();
-                    setLeshemYichudVisible(true);
                     updateStartOfPortionLinks();
                     return;
                 case 6:
                     showAliyah(aliyot[6]);
                     showEndingContent();
-                    setLeshemYichudVisible(true);
                     updateStartOfPortionLinks();
                     return;
             }
@@ -5652,8 +5657,14 @@
             }
 
             if (link.hasAttribute("data-show-all-aliyot")) {
-                showAllAliyot();
-                showEndingContent();
+                if (areAllAliyotVisible()) {
+                    hideAllAliyot();
+                    hideEndingContent();
+                } else {
+                    showAllAliyot();
+                    showEndingContent();
+                }
+
                 setLeshemYichudVisible(false);
                 updateStartOfPortionLinks();
                 return;
@@ -5671,15 +5682,25 @@
             }
 
             const aliyot = Array.from(document.querySelectorAll(".aliya"));
+            const isLastAliya = aliyot.indexOf(aliya) === 6;
+
+            if (!aliya.hidden) {
+                aliya.hidden = true;
+                if (isLastAliya) {
+                    hideEndingContent();
+                }
+
+                setLeshemYichudVisible(false);
+                updateStartOfPortionLinks();
+                return;
+            }
+
             hideAllAliyot();
             hideEndingContent();
             showAliyah(aliya);
 
-            if (aliyot.indexOf(aliya) === 6) {
+            if (isLastAliya) {
                 showEndingContent();
-                setLeshemYichudVisible(true);
-                updateStartOfPortionLinks();
-                return;
             }
 
             setLeshemYichudVisible(false);
