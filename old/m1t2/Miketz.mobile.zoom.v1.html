@@ -5717,8 +5717,10 @@
 
             event.preventDefault();
             const leshemYichud = document.getElementById("leshemYichud");
+            const topBeforeToggle = link.getBoundingClientRect().top;
             setLeshemYichudVisible(Boolean(leshemYichud && leshemYichud.hidden));
             updateStartOfPortionLinks();
+            window.scrollBy(0, link.getBoundingClientRect().top - topBeforeToggle);
         });
 
         hideAllAliyot();
