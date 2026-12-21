@@ -4221,6 +4221,8 @@
             });
         }
 
+        let isLeshemYichudOpen = false;
+
         function setLeshemYichudVisible(isVisible) {
             const leshemYichud = document.getElementById("leshemYichud");
             if (!leshemYichud) {
@@ -4230,8 +4232,45 @@
             leshemYichud.hidden = !isVisible;
 
             document.querySelectorAll("[data-toggle-leshem-yichud]").forEach(function (toggleLink) {
-                toggleLink.setAttribute("aria-expanded", String(isVisible));
+                toggleLink.setAttribute("aria-expanded", String(isVisible && toggleLink.nextElementSibling === leshemYichud));
             });
+        }
+
+        function showLeshemYichudBelowLink(toggleLink) {
+            const leshemYichud = document.getElementById("leshemYichud");
+            if (!leshemYichud || !toggleLink) {
+                return;
+            }
+
+            toggleLink.after(leshemYichud);
+            setLeshemYichudVisible(true);
+        }
+
+        function showLeshemYichudInAliya(aliya) {
+            const toggleLink = aliya ? aliya.querySelector("[data-toggle-leshem-yichud]") : null;
+            if (!isLeshemYichudOpen || !toggleLink) {
+                setLeshemYichudVisible(false);
+                return;
+            }
+
+            showLeshemYichudBelowLink(toggleLink);
+        }
+
+        function toggleLeshemYichud(toggleLink) {
+            const leshemYichud = document.getElementById("leshemYichud");
+            if (!leshemYichud) {
+                return;
+            }
+
+            const isOpenBelowLink = !leshemYichud.hidden && toggleLink.nextElementSibling === leshemYichud;
+            isLeshemYichudOpen = !isOpenBelowLink;
+
+            if (isOpenBelowLink) {
+                setLeshemYichudVisible(false);
+                return;
+            }
+
+            showLeshemYichudBelowLink(toggleLink);
         }
 
         function hasVisibleText(element) {
@@ -4250,7 +4289,7 @@
         function updateStartOfPortionLinks() {
             const aliyot = Array.from(document.querySelectorAll(".aliya"));
             const leshemYichud = document.getElementById("leshemYichud");
-            let hasContentAbove = hasVisibleText(leshemYichud);
+            let hasContentAbove = Boolean(leshemYichud && !leshemYichud.closest(".aliya") && hasVisibleText(leshemYichud));
 
             aliyot.forEach(function (aliya) {
                 aliya.querySelectorAll(".toStartOfPortion[href=\"#parashaName\"]").forEach(function (startOfPortionLink) {
@@ -4314,16 +4353,25 @@
                 return;
             }
 
+            if (link.hasAttribute("data-toggle-leshem-yichud")) {
+                event.preventDefault();
+                toggleLeshemYichud(link);
+                updateStartOfPortionLinks();
+                return;
+            }
+
             if (link.hasAttribute("data-show-all-aliyot")) {
                 if (areAllAliyotVisible()) {
                     hideAllAliyot();
                     hideEndingContent();
-                } else {
-                    showAllAliyot();
-                    showEndingContent();
+                    setLeshemYichudVisible(false);
+                    updateStartOfPortionLinks();
+                    return;
                 }
 
-                setLeshemYichudVisible(false);
+                showAllAliyot();
+                showEndingContent();
+                showLeshemYichudInAliya(document.querySelector(".aliya"));
                 updateStartOfPortionLinks();
                 return;
             }
@@ -4361,25 +4409,11 @@
                 showEndingContent();
             }
 
-            setLeshemYichudVisible(false);
+            showLeshemYichudInAliya(aliya);
             updateStartOfPortionLinks();
         }
 
         document.addEventListener("click", handleAliyahNavigation);
-
-        document.addEventListener("click", function (event) {
-            const link = event.target instanceof Element ? event.target.closest("[data-toggle-leshem-yichud]") : null;
-            if (!link) {
-                return;
-            }
-
-            event.preventDefault();
-            const leshemYichud = document.getElementById("leshemYichud");
-            const topBeforeToggle = link.getBoundingClientRect().top;
-            setLeshemYichudVisible(Boolean(leshemYichud && leshemYichud.hidden));
-            updateStartOfPortionLinks();
-            window.scrollBy(0, link.getBoundingClientRect().top - topBeforeToggle);
-        });
 
         hideAllAliyot();
         hideEndingContent();
