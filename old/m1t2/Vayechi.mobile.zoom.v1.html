@@ -4411,6 +4411,14 @@
 
             showLeshemYichudInAliya(aliya);
             updateStartOfPortionLinks();
+
+            const leshemYichud = document.getElementById("leshemYichud");
+            if (!leshemYichud || leshemYichud.hidden || !aliya.contains(leshemYichud)) {
+                return;
+            }
+
+            event.preventDefault();
+            leshemYichud.scrollIntoView({ block: "start" });
         }
 
         document.addEventListener("click", handleAliyahNavigation);

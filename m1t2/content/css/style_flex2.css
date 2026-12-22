@@ -154,7 +154,7 @@ div.allText span.small {
   color: black;
 }
 div.allText span.godName {
-  font-family: "EFT_STAM SFARADI";
+  font-family: eft_stam_sfaradi_64 !important;
   font-size: 82px;
   color: black;
 }
