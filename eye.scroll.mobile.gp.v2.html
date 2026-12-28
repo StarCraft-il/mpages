@@ -25,8 +25,11 @@
     label { display: flex; justify-content: space-between; gap: 12px; font-size: .9rem; }
     input[type=range] { width: 100%; accent-color: #a7f3d0; }
     #status { min-height: 1.4em; color: #a7f3d0; font-size: .9rem; }
-    #cameraPreview { width: 104px; height: 78px; object-fit: cover; transform: scaleX(-1);
-      border-radius: 9px; background: #0b1220; }
+    #cameraPreview { display: block; width: min(100%, 260px); height: 195px;
+      object-fit: cover; object-position: center; transform: scaleX(-1);
+      border: 2px solid #64748b; border-radius: 12px; background: #0b1220; }
+    .previewRow { display: grid; grid-template-columns: 1fr; gap: 9px; }
+    .previewHelp { max-width: 38rem; }
     .previewRow { display: flex; align-items: center; gap: 12px; }
     article { margin-top: 18px; padding: 20px; border-radius: 14px;
       background: #f8fafc; color: #172033; font-size: 1.15rem; line-height: 1.8; }
@@ -60,9 +63,9 @@
     </div>
     <div class="previewRow">
       <video id="cameraPreview" autoplay playsinline muted></video>
-      <div>
+      <div class="previewHelp">
         <div id="status">Camera is off.</div>
-        <div class="hint">Look straight ahead, then tap “Calibrate center”.</div>
+        <div class="hint">Position your face in the middle of the preview. Keep your whole face visible, about 30–50 cm from the phone, with light facing you.</div>
       </div>
     </div>
   </section>
@@ -131,7 +134,10 @@
         delegate: "GPU"
       },
       runningMode: "VIDEO",
-      numFaces: 1
+      numFaces: 1,
+      minFaceDetectionConfidence: 0.3,
+      minFacePresenceConfidence: 0.3,
+      minTrackingConfidence: 0.3
     });
   }
 
@@ -150,7 +156,7 @@
       // Request the camera first so permission and device errors are reported clearly.
       stream = await navigator.mediaDevices.getUserMedia({
         audio: false,
-        video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }
+        video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } }
       });
 
       video.srcObject = stream;
@@ -226,7 +232,7 @@
           }
         }
       } else {
-        status.textContent = "Face not detected. Adjust the camera or lighting.";
+        status.textContent = "Face not detected. Move closer, face the camera, remove obstructions, and use brighter front lighting.";
       }
     }
     requestAnimationFrame(processFrame);
