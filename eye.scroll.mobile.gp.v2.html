@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111827">
+  <title>Eye Scroll — Mobile Prototype</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, -apple-system, sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #111827; color: #f9fafb; }
+    header { position: sticky; top: 0; z-index: 5; padding: 14px 16px;
+      background: #111827ee; backdrop-filter: blur(10px); border-bottom: 1px solid #374151; }
+    h1 { margin: 0 0 5px; font-size: 1.2rem; }
+    .sub, .hint { color: #cbd5e1; font-size: .88rem; line-height: 1.4; }
+    main { max-width: 680px; margin: auto; padding: 14px 16px 40px; }
+    .controls { display: grid; gap: 10px; padding: 14px; border: 1px solid #374151;
+      border-radius: 14px; background: #1f2937; }
+    button { min-height: 46px; border: 0; border-radius: 10px; padding: 10px 14px;
+      font-size: 1rem; font-weight: 650; color: #111827; background: #a7f3d0; }
+    button.secondary { color: #f9fafb; background: #475569; }
+    button:disabled { opacity: .45; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .row button { flex: 1; }
+    label { display: flex; justify-content: space-between; gap: 12px; font-size: .9rem; }
+    input[type=range] { width: 100%; accent-color: #a7f3d0; }
+    #status { min-height: 1.4em; color: #a7f3d0; font-size: .9rem; }
+    #cameraPreview { width: 104px; height: 78px; object-fit: cover; transform: scaleX(-1);
+      border-radius: 9px; background: #0b1220; }
+    .previewRow { display: flex; align-items: center; gap: 12px; }
+    article { margin-top: 18px; padding: 20px; border-radius: 14px;
+      background: #f8fafc; color: #172033; font-size: 1.15rem; line-height: 1.8; }
+    article h2 { margin-top: 0; font-size: 1.35rem; }
+    article p { margin: 0 0 1.1em; }
+    .marker { display: inline-block; padding: 2px 7px; border-radius: 6px; background: #dbeafe; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Eye Scroll</h1>
+  <div class="sub">Scroll this page by looking up or down.</div>
+</header>
+<main>
+  <section class="controls" aria-label="Eye scroll controls">
+    <div class="row">
+      <button id="startButton">Start camera</button>
+      <button id="stopButton" class="secondary" disabled>Stop</button>
+    </div>
+    <div class="row">
+      <button id="calibrateButton" class="secondary" disabled>Calibrate center</button>
+      <button id="pauseButton" class="secondary" disabled>Pause scrolling</button>
+    </div>
+    <div>
+      <label for="sensitivity"><span>Scroll sensitivity</span><span id="sensitivityValue">1.0×</span></label>
+      <input id="sensitivity" type="range" min="0.5" max="2.5" step="0.1" value="1">
+    </div>
+    <div>
+      <label for="deadzone"><span>Eye movement threshold</span><span id="deadzoneValue">0.08</span></label>
+      <input id="deadzone" type="range" min="0.03" max="0.18" step="0.01" value="0.08">
+    </div>
+    <div class="previewRow">
+      <video id="cameraPreview" autoplay playsinline muted></video>
+      <div>
+        <div id="status">Camera is off.</div>
+        <div class="hint">Look straight ahead, then tap “Calibrate center”.</div>
+      </div>
+    </div>
+  </section>
+
+  <article id="readingText">
+    <h2>Reading area</h2>
+    <p>This is a prototype of hands-free scrolling controlled by eye movement. It uses the front camera to estimate whether your eyes are looking above or below your calibrated resting position.</p>
+    <p>Look slightly <span class="marker">down</span> to move farther down the page. Look slightly <span class="marker">up</span> to move back toward the top. Looking near the center pauses scrolling.</p>
+    <p>For best results, hold the phone steady at eye level, keep your face visible, and use good, even lighting. Calibrate again if you change your posture or move the phone.</p>
+    <p>This first version uses approximate iris position, not a clinical or high-precision eye tracker. It may behave differently across phones, browsers, lighting conditions, and users.</p>
+    <p>Privacy: camera frames are processed locally in this browser by the face-landmark model. This page does not record or upload video. The model itself is downloaded from a public CDN when the page starts.</p>
+    <p>Try reading this paragraph while looking slightly down. When you want to stop, look straight ahead or press “Pause scrolling”. You can also stop the camera at any time.</p>
+    <p>More sample text: Eye-controlled interfaces can be useful when touch input is inconvenient. However, eye movements are small and involuntary movements can cause unwanted scrolling. A practical implementation therefore needs smoothing, a neutral zone, calibration, and an obvious pause control.</p>
+    <p>End of the sample text. Add your own reading content here.</p>
+  </article>
+</main>
+
+<script type="module">
+  import { FaceLandmarker, FilesetResolver } from
+    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+
+  const video = document.getElementById("cameraPreview");
+  const startButton = document.getElementById("startButton");
+  const stopButton = document.getElementById("stopButton");
+  const calibrateButton = document.getElementById("calibrateButton");
+  const pauseButton = document.getElementById("pauseButton");
+  const status = document.getElementById("status");
+  const sensitivity = document.getElementById("sensitivity");
+  const sensitivityValue = document.getElementById("sensitivityValue");
+  const deadzone = document.getElementById("deadzone");
+  const deadzoneValue = document.getElementById("deadzoneValue");
+
+  let landmarker = null;
+  let stream = null;
+  let running = false;
+  let paused = false;
+  let baseline = null;
+  let smoothed = 0;
+  let lastFrameTime = -1;
+  let lastScrollTime = 0;
+
+  // Face Landmarker iris and eyelid landmark indices.
+  const LEFT_IRIS = 468, RIGHT_IRIS = 473;
+  const LEFT_TOP = 159, LEFT_BOTTOM = 145;
+  const RIGHT_TOP = 386, RIGHT_BOTTOM = 374;
+
+  function averageEyePosition(landmarks) {
+    const leftHeight = landmarks[LEFT_BOTTOM].y - landmarks[LEFT_TOP].y;
+    const rightHeight = landmarks[RIGHT_BOTTOM].y - landmarks[RIGHT_TOP].y;
+    if (Math.abs(leftHeight) < 0.001 || Math.abs(rightHeight) < 0.001) return null;
+
+    const left = (landmarks[LEFT_IRIS].y - landmarks[LEFT_TOP].y) / leftHeight;
+    const right = (landmarks[RIGHT_IRIS].y - landmarks[RIGHT_TOP].y) / rightHeight;
+    return (left + right) / 2;
+  }
+
+  async function initializeModel() {
+    if (landmarker) return;
+    status.textContent = "Loading eye-tracking model…";
+    const vision = await FilesetResolver.forVisionTasks(
+      "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+    );
+    landmarker = await FaceLandmarker.createFromOptions(vision, {
+      baseOptions: {
+        modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+        delegate: "GPU"
+      },
+      runningMode: "VIDEO",
+      numFaces: 1
+    });
+  }
+
+  async function start() {
+    startButton.disabled = true;
+    status.textContent = "Checking camera access…";
+
+    try {
+      if (!window.isSecureContext) {
+        throw new Error("Camera access requires HTTPS or localhost. Opening this file directly from Downloads is not supported.");
+      }
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw new Error("This browser does not provide camera access. Try the latest Chrome browser.");
+      }
+
+      // Request the camera first so permission and device errors are reported clearly.
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }
+      });
+
+      video.srcObject = stream;
+      await video.play();
+
+      status.textContent = "Camera connected. Loading eye-tracking model…";
+      await initializeModel();
+
+      running = true;
+      paused = false;
+      baseline = null;
+      smoothed = 0;
+      stopButton.disabled = false;
+      calibrateButton.disabled = false;
+      pauseButton.disabled = false;
+      pauseButton.textContent = "Pause scrolling";
+      status.textContent = "Camera on. Look straight ahead and calibrate.";
+      requestAnimationFrame(processFrame);
+    } catch (error) {
+      running = false;
+      if (stream) stream.getTracks().forEach(track => track.stop());
+      stream = null;
+      video.srcObject = null;
+      startButton.disabled = false;
+      stopButton.disabled = true;
+      calibrateButton.disabled = true;
+      pauseButton.disabled = true;
+
+      const name = error?.name ? `${error.name}: ` : "";
+      status.textContent = `${name}${error?.message || "Could not start the camera."}`;
+      console.error("Eye Scroll startup error:", error);
+    }
+  }
+
+  function stopCamera() {
+    running = false;
+    if (stream) stream.getTracks().forEach(track => track.stop());
+    stream = null;
+    video.srcObject = null;
+    startButton.disabled = false;
+    stopButton.disabled = true;
+    calibrateButton.disabled = true;
+    pauseButton.disabled = true;
+    status.textContent = "Camera is off.";
+  }
+
+  function processFrame() {
+    if (!running) return;
+    if (video.readyState >= 2 && video.currentTime !== lastFrameTime) {
+      lastFrameTime = video.currentTime;
+      const result = landmarker.detectForVideo(video, performance.now());
+      if (result.faceLandmarks?.length) {
+        const position = averageEyePosition(result.faceLandmarks[0]);
+        if (position !== null) {
+          if (baseline === null) {
+            status.textContent = "Face detected. Tap “Calibrate center”.";
+          } else if (!paused) {
+            const delta = position - baseline;
+            smoothed = smoothed * 0.82 + delta * 0.18;
+            const threshold = Number(deadzone.value);
+            if (Math.abs(smoothed) > threshold) {
+              const direction = Math.sign(smoothed);
+              const strength = Math.min(1, (Math.abs(smoothed) - threshold) / 0.20);
+              const now = performance.now();
+              const elapsed = lastScrollTime ? Math.min(40, now - lastScrollTime) : 16;
+              lastScrollTime = now;
+              const pixelsPerSecond = 520 * Number(sensitivity.value) * strength;
+              window.scrollBy(0, direction * pixelsPerSecond * elapsed / 1000);
+              status.textContent = direction > 0 ? "Looking down — scrolling down" : "Looking up — scrolling up";
+            } else {
+              status.textContent = "Centered — scrolling paused";
+            }
+          }
+        }
+      } else {
+        status.textContent = "Face not detected. Adjust the camera or lighting.";
+      }
+    }
+    requestAnimationFrame(processFrame);
+  }
+
+  startButton.addEventListener("click", start);
+  stopButton.addEventListener("click", stopCamera);
+  calibrateButton.addEventListener("click", () => {
+    if (!running || video.readyState < 2) return;
+    const result = landmarker.detectForVideo(video, performance.now());
+    if (result.faceLandmarks?.length) {
+      baseline = averageEyePosition(result.faceLandmarks[0]);
+      smoothed = 0;
+      status.textContent = "Calibrated. Look up or down to scroll.";
+    } else {
+      status.textContent = "Face not detected. Try again.";
+    }
+  });
+  pauseButton.addEventListener("click", () => {
+    paused = !paused;
+    pauseButton.textContent = paused ? "Resume scrolling" : "Pause scrolling";
+    status.textContent = paused ? "Scrolling paused." : "Scrolling resumed.";
+  });
+  sensitivity.addEventListener("input", () => {
+    sensitivityValue.textContent = `${Number(sensitivity.value).toFixed(1)}×`;
+  });
+  deadzone.addEventListener("input", () => {
+    deadzoneValue.textContent = Number(deadzone.value).toFixed(2);
+  });
+  window.addEventListener("pagehide", stopCamera);
+</script>
+</body>
+</html>
