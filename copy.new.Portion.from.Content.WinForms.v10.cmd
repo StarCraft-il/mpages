@@ -383,6 +383,8 @@ function Test-IsM1T2File {
     $allowedNames = @(
         ('{0}.mobile.zoom.step-scroll.v1.html' -f $PortionName),
         ('{0}.mobile.zoom.v1.html' -f $PortionName),
+		# Shemot.mobile.zoom.arrows.step.v1.html.20261230.111917.html
+		('{0}.mobile.zoom.arrows.step.v1.html' -f $PortionName),
         ('p.f2.{0}.html' -f $PortionName)
     )
 
