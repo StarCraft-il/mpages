@@ -32,6 +32,10 @@
         body {
             max-width: 100%;
             overflow-x: hidden;
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
         }
 
         body {
@@ -310,7 +314,7 @@
         }
 
         .tmot-auto-scroll-speed-button {
-            width: 44px;
+            width: 32px;
             height: 44px;
             padding: 0;
             border: 1px solid rgba(255, 255, 255, 0.18);
@@ -333,6 +337,11 @@
             .tmot-auto-scroll-speed-button:disabled {
                 opacity: 0.45;
             }
+
+        .tmot-auto-scroll-speed-button-small {
+            width: 24px;
+            font-size: 12px;
+        }
 
         .tmot-auto-scroll-panel {
             width: min(92vw, 320px);
@@ -3834,6 +3843,8 @@
             <button id="autoScrollToggleButton" type="button" class="tmot-auto-scroll-toggle" aria-expanded="false" aria-controls="autoScrollPanel">Step Scroll <span id="autoScrollToggleSpeedValue" class="tmot-auto-scroll-toggle-speed">0 ms</span></button>
             <button id="autoScrollSpeedUpButton" type="button" class="tmot-auto-scroll-speed-button" data-step-scroll-control="animationDuration" data-step-scroll-delta="-500" title="Increase scroll speed" aria-label="Increase scroll speed">&#9650;</button>
             <button id="autoScrollSpeedDownButton" type="button" class="tmot-auto-scroll-speed-button" data-step-scroll-control="animationDuration" data-step-scroll-delta="500" title="Decrease scroll speed" aria-label="Decrease scroll speed">&#9660;</button>
+            <button id="autoScrollSmallSpeedUpButton" type="button" class="tmot-auto-scroll-speed-button tmot-auto-scroll-speed-button-small" data-step-scroll-control="animationDuration" data-step-scroll-delta="-100" title="Increase scroll speed (fine)" aria-label="Increase scroll speed (fine)">&#9650;</button>
+            <button id="autoScrollSmallSpeedDownButton" type="button" class="tmot-auto-scroll-speed-button tmot-auto-scroll-speed-button-small" data-step-scroll-control="animationDuration" data-step-scroll-delta="100" title="Decrease scroll speed (fine)" aria-label="Decrease scroll speed (fine)">&#9660;</button>
         </div>
         <div id="autoScrollPanel" class="tmot-auto-scroll-panel" hidden>
             <h2>Step Scroll</h2>
@@ -3916,6 +3927,8 @@
             const autoScrollToggleButton = document.getElementById("autoScrollToggleButton");
             const autoScrollSpeedUpButton = document.getElementById("autoScrollSpeedUpButton");
             const autoScrollSpeedDownButton = document.getElementById("autoScrollSpeedDownButton");
+            const autoScrollSmallSpeedUpButton = document.getElementById("autoScrollSmallSpeedUpButton");
+            const autoScrollSmallSpeedDownButton = document.getElementById("autoScrollSmallSpeedDownButton");
             const autoScrollPanel = document.getElementById("autoScrollPanel");
             const autoScrollEnabledCheckbox = document.getElementById("autoScrollEnabledCheckbox");
             const onkelosVisibilityCheckbox = document.getElementById("onkelosVisibilityCheckbox");
@@ -4181,6 +4194,14 @@
 
                 if (autoScrollSpeedDownButton) {
                     autoScrollSpeedDownButton.disabled = stepScrollAnimationDurationMs >= stepScrollConfig.maxAnimationDurationMs;
+                }
+
+                if (autoScrollSmallSpeedUpButton) {
+                    autoScrollSmallSpeedUpButton.disabled = stepScrollAnimationDurationMs <= stepScrollConfig.minAnimationDurationMs;
+                }
+
+                if (autoScrollSmallSpeedDownButton) {
+                    autoScrollSmallSpeedDownButton.disabled = stepScrollAnimationDurationMs >= stepScrollConfig.maxAnimationDurationMs;
                 }
 
                 if (letterSpacingValue) {
