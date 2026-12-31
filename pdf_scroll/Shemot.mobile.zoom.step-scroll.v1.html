@@ -297,6 +297,43 @@
             box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25);
         }
 
+        .tmot-auto-scroll-toggle-speed {
+            margin-inline-start: 6px;
+            color: #7dd3fc;
+            white-space: nowrap;
+        }
+
+        .tmot-auto-scroll-toggle-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .tmot-auto-scroll-speed-button {
+            width: 44px;
+            height: 44px;
+            padding: 0;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 12px;
+            background: linear-gradient(180deg, #3a4b66 0%, #16233a 55%, #08111f 100%);
+            color: #ffffff;
+            font-size: 18px;
+            line-height: 1;
+            text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35), 0 -1px 1px rgba(0, 0, 0, 0.6);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -3px 0 rgba(0, 0, 0, 0.35), 0 4px 0 #050b14, 0 8px 16px rgba(0, 0, 0, 0.3);
+            transition: transform 80ms ease, box-shadow 80ms ease;
+            touch-action: manipulation;
+        }
+
+            .tmot-auto-scroll-speed-button:active {
+                transform: translateY(3px);
+                box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 -1px 0 rgba(0, 0, 0, 0.35), 0 1px 0 #050b14, 0 3px 8px rgba(0, 0, 0, 0.3);
+            }
+
+            .tmot-auto-scroll-speed-button:disabled {
+                opacity: 0.45;
+            }
+
         .tmot-auto-scroll-panel {
             width: min(92vw, 320px);
             padding: 12px;
@@ -3793,7 +3830,11 @@
     </div>
     <!-- Step-scroll controls: scroll by configured screen height, wait, then continue. -->
     <div class="tmot-auto-scroll-shell" dir="ltr">
-        <button id="autoScrollToggleButton" type="button" class="tmot-auto-scroll-toggle" aria-expanded="false" aria-controls="autoScrollPanel">Step Scroll</button>
+        <div class="tmot-auto-scroll-toggle-row">
+            <button id="autoScrollToggleButton" type="button" class="tmot-auto-scroll-toggle" aria-expanded="false" aria-controls="autoScrollPanel">Step Scroll <span id="autoScrollToggleSpeedValue" class="tmot-auto-scroll-toggle-speed">0 ms</span></button>
+            <button id="autoScrollSpeedUpButton" type="button" class="tmot-auto-scroll-speed-button" data-step-scroll-control="animationDuration" data-step-scroll-delta="-500" title="Increase scroll speed" aria-label="Increase scroll speed">&#9650;</button>
+            <button id="autoScrollSpeedDownButton" type="button" class="tmot-auto-scroll-speed-button" data-step-scroll-control="animationDuration" data-step-scroll-delta="500" title="Decrease scroll speed" aria-label="Decrease scroll speed">&#9660;</button>
+        </div>
         <div id="autoScrollPanel" class="tmot-auto-scroll-panel" hidden>
             <h2>Step Scroll</h2>
             <div class="tmot-auto-scroll-row">
@@ -3873,6 +3914,8 @@
             const contentRoot = document.getElementById("parashaContentRow");
             const autoScrollShell = document.querySelector(".tmot-auto-scroll-shell");
             const autoScrollToggleButton = document.getElementById("autoScrollToggleButton");
+            const autoScrollSpeedUpButton = document.getElementById("autoScrollSpeedUpButton");
+            const autoScrollSpeedDownButton = document.getElementById("autoScrollSpeedDownButton");
             const autoScrollPanel = document.getElementById("autoScrollPanel");
             const autoScrollEnabledCheckbox = document.getElementById("autoScrollEnabledCheckbox");
             const onkelosVisibilityCheckbox = document.getElementById("onkelosVisibilityCheckbox");
@@ -3882,6 +3925,7 @@
             const autoScrollStepHeightValue = document.getElementById("autoScrollStepHeightValue");
             const autoScrollWaitDelayValue = document.getElementById("autoScrollWaitDelayValue");
             const autoScrollAnimationDurationValue = document.getElementById("autoScrollAnimationDurationValue");
+            const autoScrollToggleSpeedValue = document.getElementById("autoScrollToggleSpeedValue");
             const letterSpacingValue = document.getElementById("letterSpacingValue");
             const wordSpacingValue = document.getElementById("wordSpacingValue");
             const autoScrollStatus = document.getElementById("autoScrollStatus");
@@ -4127,6 +4171,18 @@
                     autoScrollAnimationDurationValue.textContent = Math.round(stepScrollAnimationDurationMs) + " ms";
                 }
 
+                if (autoScrollToggleSpeedValue) {
+                    autoScrollToggleSpeedValue.textContent = Math.round(stepScrollAnimationDurationMs) + " ms";
+                }
+
+                if (autoScrollSpeedUpButton) {
+                    autoScrollSpeedUpButton.disabled = stepScrollAnimationDurationMs <= stepScrollConfig.minAnimationDurationMs;
+                }
+
+                if (autoScrollSpeedDownButton) {
+                    autoScrollSpeedDownButton.disabled = stepScrollAnimationDurationMs >= stepScrollConfig.maxAnimationDurationMs;
+                }
+
                 if (letterSpacingValue) {
                     letterSpacingValue.textContent = formatTextSpacing(letterSpacingPixels);
                 }
@@ -4168,12 +4224,14 @@
                 }
 
                 if (controlName === "animationDuration") {
+                    const previousAnimationDurationMs = stepScrollAnimationDurationMs;
                     stepScrollAnimationDurationMs = normalizeNumber(
                         stepScrollAnimationDurationMs + delta,
                         stepScrollConfig.minAnimationDurationMs,
                         stepScrollConfig.maxAnimationDurationMs,
                         stepScrollConfig.animationDurationMs
                     );
+                    keepStepScrollAnimationProgress(previousAnimationDurationMs);
                     updateStepScrollUi();
                     setStepScrollStatus("Scroll duration updated to " + Math.round(stepScrollAnimationDurationMs) + " ms.");
                     return;
@@ -4191,6 +4249,16 @@
                     updateStepScrollUi();
                     setStepScrollStatus("Word spacing updated to " + formatTextSpacing(wordSpacingPixels) + ".");
                 }
+            }
+
+            function keepStepScrollAnimationProgress(previousAnimationDurationMs) {
+                if (stepScrollFrameId === 0 || stepScrollAnimationStartTime === 0) {
+                    return;
+                }
+
+                const nowMs = window.performance.now();
+                const progress = clamp((nowMs - stepScrollAnimationStartTime) / previousAnimationDurationMs, 0, 1);
+                stepScrollAnimationStartTime = nowMs - (progress * stepScrollAnimationDurationMs);
             }
 
             function clearStepScrollWaitTimer() {
